@@ -16,6 +16,7 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/productos")
+@CrossOrigin(origins = "*")
 @RequiredArgsConstructor
 @Tag(name = "Productos", description = "Operaciones CRUD del catálogo de instrumentos musicales")
 public class ProductoController {

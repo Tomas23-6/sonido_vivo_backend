@@ -1,12 +1,11 @@
 package cl.duoc.sonidovivo.service;
 
-import cl.duoc.sonidovivo.dto.*;
+import cl.duoc.sonidovivo.dto.LoginRequest;
+import cl.duoc.sonidovivo.dto.RegisterRequest;
 import cl.duoc.sonidovivo.model.Rol;
 import cl.duoc.sonidovivo.model.Usuario;
 import cl.duoc.sonidovivo.repository.UsuarioRepository;
-import cl.duoc.sonidovivo.security.JwtService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,8 +17,6 @@ import java.time.Period;
 public class AuthService {
 
     private final UsuarioRepository usuarioRepository;
-    private final PasswordEncoder passwordEncoder;
-    private final JwtService jwtService;
 
     @Transactional
     public Usuario registrar(RegisterRequest req) {
@@ -35,7 +32,7 @@ public class AuthService {
                 .apellido(req.getApellido().trim())
                 .fechaNacimiento(req.getFechaNacimiento())
                 .correo(req.getCorreo().trim().toLowerCase())
-                .password(passwordEncoder.encode(req.getPassword()))
+                .password(req.getPassword())
                 .direccion(req.getDireccion().trim())
                 .region(req.getRegion().trim())
                 .genero(req.getGenero() != null ? req.getGenero() : "Otro")
@@ -49,7 +46,7 @@ public class AuthService {
     }
 
     @Transactional(noRollbackFor = IllegalArgumentException.class)
-    public AuthResponse login(LoginRequest req) {
+    public Usuario login(LoginRequest req) {
         Usuario usuario = usuarioRepository.findByCorreoIgnoreCase(req.getCorreo().trim())
                 .orElseThrow(() -> new IllegalArgumentException("Credenciales incorrectas o usuario no registrado."));
 
@@ -60,7 +57,7 @@ public class AuthService {
             throw new IllegalStateException("Esta cuenta está BLOQUEADA tras 3 intentos fallidos.");
         }
 
-        if (!passwordEncoder.matches(req.getPassword(), usuario.getPassword())) {
+        if (!usuario.getPassword().equals(req.getPassword())) {
             int intentos = usuario.getIntentosFallidos() + 1;
             usuario.setIntentosFallidos(intentos);
             if (intentos >= 3) {
@@ -73,35 +70,6 @@ public class AuthService {
         }
 
         usuario.setIntentosFallidos(0);
-        usuarioRepository.save(usuario);
-
-        return AuthResponse.builder()
-                .accessToken(jwtService.generateAccessToken(usuario))
-                .refreshToken(jwtService.generateRefreshToken(usuario))
-                .tokenType("Bearer")
-                .expiresIn(jwtService.getJwtExpirationMs() / 1000)
-                .usuario(usuario)
-                .build();
-    }
-    public AuthResponse refreshToken(String refreshToken) {
-        try {
-            String correo = jwtService.extractUsername(refreshToken);
-            Usuario usuario = usuarioRepository.findByCorreoIgnoreCase(correo)
-                    .orElseThrow(() -> new IllegalArgumentException("Usuario no encontrado."));
-
-            if (!Boolean.TRUE.equals(usuario.getActivo()) || Boolean.TRUE.equals(usuario.getBloqueado())) {
-                throw new IllegalStateException("La cuenta no está habilitada.");
-            }
-
-            return AuthResponse.builder()
-                    .accessToken(jwtService.generateAccessToken(usuario))
-                    .refreshToken(jwtService.generateRefreshToken(usuario))
-                    .tokenType("Bearer")
-                    .expiresIn(jwtService.getJwtExpirationMs() / 1000)
-                    .usuario(usuario)
-                    .build();
-        } catch (io.jsonwebtoken.JwtException e) {
-            throw new IllegalArgumentException("El refresh token es inválido o expiró. Inicia sesión nuevamente.");
-        }
+        return usuarioRepository.save(usuario);
     }
 }

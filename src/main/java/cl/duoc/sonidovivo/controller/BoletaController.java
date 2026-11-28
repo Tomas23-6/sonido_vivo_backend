@@ -10,7 +10,6 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -18,36 +17,38 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/boletas")
+@CrossOrigin(origins = "*")
 @RequiredArgsConstructor
-@Tag(name = "Boletas y Pedidos", description = "Flujo de compra, descuento de stock y seguimiento de estado")
+@Tag(name = "Boletas y Pedidos", description = "Flujo de compra y descuento de stock")
 public class BoletaController {
 
     private final BoletaService boletaService;
 
     @PostMapping
-    @Operation(summary = "Confirmar pedido / generar boleta", description = "Descuenta stock y crea la boleta en estado EN_PREPARACION.")
-    public ResponseEntity<Boleta> crearPedido(Authentication auth, @Valid @RequestBody CrearBoletaRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(boletaService.crearPedido(auth.getName(), request));
+    @Operation(summary = "Confirmar pedido / generar boleta")
+    public ResponseEntity<Boleta> crearPedido(@Valid @RequestBody CrearBoletaRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(boletaService.crearPedido(request.getCorreoUsuario(), request));
     }
 
     @GetMapping("/mis-compras")
-    @Operation(summary = "Historial de compras del cliente autenticado")
-    public ResponseEntity<List<Boleta>> misCompras(Authentication auth) {
-        return ResponseEntity.ok(boletaService.listarMisCompras(auth.getName()));
+    @Operation(summary = "Historial de compras por correo")
+    public ResponseEntity<List<Boleta>> misCompras(@RequestParam String correo) {
+        return ResponseEntity.ok(boletaService.listarMisCompras(correo));
     }
 
     @GetMapping
-    @Operation(summary = "Listar todas las órdenes (Admin / Vendedor)")
+    @Operation(summary = "Listar todas las órdenes")
     public ResponseEntity<List<Boleta>> listarTodas() {
         return ResponseEntity.ok(boletaService.listarTodas());
     }
 
     @PatchMapping("/{id}/estado")
-    @Operation(summary = "Actualizar estado del pedido (Admin / Vendedor)")
+    @Operation(summary = "Actualizar estado del pedido")
     public ResponseEntity<Boleta> actualizarEstado(@PathVariable Long id, @RequestBody Map<String, String> body) {
         String estadoStr = body.get("estado");
         if (estadoStr == null) {
-            throw new IllegalArgumentException("Debes indicar el nuevo 'estado' (EN_PREPARACION, DESPACHADO, ENTREGADO, RECHAZADO).");
+            throw new IllegalArgumentException("Debes indicar el nuevo 'estado'.");
         }
         EstadoBoleta nuevoEstado = EstadoBoleta.valueOf(estadoStr.trim().toUpperCase());
         return ResponseEntity.ok(boletaService.actualizarEstado(id, nuevoEstado));

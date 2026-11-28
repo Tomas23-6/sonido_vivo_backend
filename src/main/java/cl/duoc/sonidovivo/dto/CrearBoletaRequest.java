@@ -11,6 +11,9 @@ import java.util.List;
 
 @Data
 public class CrearBoletaRequest {
+    @NotBlank(message = "El correo del usuario es obligatorio")
+    private String correoUsuario;
+
     @NotNull(message = "El tipo de entrega es obligatorio (DESPACHO o RETIRO)")
     private TipoEntrega tipoEntrega;
 
